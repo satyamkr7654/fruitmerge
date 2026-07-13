@@ -1,0 +1,45 @@
+apply plugin: 'application'
+
+mainClassName = 'com.satyam.fruitmerge.desktop.DesktopLauncher'
+
+dependencies {
+    implementation project(':core')
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    implementation "com.badlogicgames.gdx:gdx-box2d-platform:$box2DVersion:natives-desktop"
+    implementation "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+}
+
+sourceSets.main.java.srcDirs = ["src/main/java"]
+sourceSets.main.resources.srcDirs = ["src/main/resources"]
+
+// Copy core module's assets folder next to the run jar so textures/sounds are found
+task copyAssets(type: Copy) {
+    from "${project(':core').projectDir}/src/main/resources"
+    into "${projectDir}/build/resources/main"
+}
+tasks.named('run') {
+    dependsOn copyAssets
+}
+
+// "dist" task: builds one self-contained runnable jar (game code + all
+// LWJGL3/Box2D/gdx dependencies + native libs + assets all merged inside)
+// so anyone can play with just `java -jar FruitMergeGame.jar` - no separate
+// classpath or native-library setup needed. This is what the GitHub
+// Actions release workflow calls to produce the downloadable-play jar.
+jar {
+    archiveBaseName.set('FruitMergeGame')
+    manifest {
+        attributes 'Main-Class': mainClassName
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    from "${project(':core').projectDir}/src/main/resources"
+    // Native library jars ship signature files that collide once everything
+    // is merged into one jar - strip them so the merged jar's signatures
+    // don't fight each other at runtime.
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA'
+}

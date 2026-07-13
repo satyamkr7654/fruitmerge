@@ -1,0 +1,4 @@
+rootProject.name = 'FruitMergeGame'
+include 'core'
+include 'desktop'
+include 'html'

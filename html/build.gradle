@@ -1,0 +1,76 @@
+buildscript {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        // The original 'de.richsource.gradle.plugins:gwt-gradle-plugin' was
+        // hosted on JCenter, which shut down - this is its actively
+        // maintained fork (same API/DSL), published to Maven Central.
+        classpath "org.docstr:gwt-gradle-plugin:$gwtPluginVersion"
+    }
+}
+
+// Captured here, BEFORE the gwt{} block below - referencing the
+// gradle.properties value "gwtVersion" directly inside that block would
+// instead resolve to the gwt extension's OWN "gwtVersion" property (Groovy
+// closure delegate scoping), which is null until set - that's exactly what
+// caused the "GWT version null can not be parsed" sync error.
+def resolvedGwtVersion = gwtVersion
+
+apply plugin: 'war'
+apply plugin: 'gwt'
+
+gwt {
+    // GWT 2.8.2 is the version the official gdx-backend-gwt was built
+    // against for libGDX 1.12.1 (gradle.properties' gdxVersion) - this MUST
+    // match, mismatched GWT versions are a common source of build failures.
+    gwtVersion = resolvedGwtVersion
+    maxHeapSize = "1G" // default 256m is not enough for the GWT compiler
+    minHeapSize = "1G"
+
+    src = files(file('src/main/java')) // must be listed before "modules" below
+    modules 'com.satyam.fruitmerge.gwt.GdxDefinition'
+    devModules 'com.satyam.fruitmerge.gwt.GdxDefinitionSuperdev'
+    project.webAppDirName = 'webapp'
+
+    compiler {
+        strict = true
+        disableCastChecking = true
+    }
+}
+
+sourceSets.main.java.srcDirs = ["src/main/java"]
+
+dependencies {
+    implementation project(':core')
+
+    implementation "com.badlogicgames.gdx:gdx-backend-gwt:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx:$gdxVersion:sources"
+    implementation "com.badlogicgames.gdx:gdx-backend-gwt:$gdxVersion:sources"
+
+    // Official Box2D-GWT recipe (see "Declaring Dependencies with HTML" at
+    // https://libgdx.com/wiki/articles/dependency-management-with-gradle)
+    implementation "com.badlogicgames.gdx:gdx-box2d:$box2DVersion:sources"
+    implementation("com.badlogicgames.gdx:gdx-box2d-gwt:$box2DVersion:sources") {
+        exclude group: "com.google.gwt", module: "gwt-user"
+    }
+}
+
+// Copies core's assets into html/webapp/assets so the browser build finds
+// the same textures/audio the desktop build does - mirrors desktop/build.gradle's
+// copyAssets task. Runs before both the dev-mode compile and the production
+// dist build.
+task copyAssets(type: Copy) {
+    from "${project(':core').projectDir}/src/main/resources"
+    into "${projectDir}/webapp/assets"
+}
+tasks.named('compileGwt') {
+    dependsOn copyAssets
+}
+tasks.named('draftCompileGwt') {
+    dependsOn copyAssets
+}
+tasks.matching { it.name == 'dist' }.configureEach {
+    dependsOn copyAssets
+}

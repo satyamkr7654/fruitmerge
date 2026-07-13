@@ -1,0 +1,52 @@
+buildscript {
+    repositories {
+        mavenLocal()
+        mavenCentral()
+        gradlePluginPortal()
+        google()
+    }
+    dependencies {
+        // Android Gradle Plugin will be added here in Module: Android Build
+    }
+}
+
+allprojects {
+    apply plugin: 'eclipse'
+    apply plugin: 'idea'
+
+    version = '1.0.0'
+
+    repositories {
+        mavenLocal()
+        mavenCentral()
+        google()
+        maven { url 'https://oss.sonatype.org/content/repositories/snapshots/' }
+    }
+}
+
+subprojects {
+    apply plugin: 'java'
+
+    java {
+        // GWT 2.8.2 (matches gdx 1.12.1, see html/build.gradle) only
+        // supports Java 8 language level - keeping ALL modules at 8 avoids
+        // a source/target mismatch between :core (a dependency of :html)
+        // and the html module's GWT compile step. Nothing in this codebase
+        // needs newer Java syntax, so this is a safe, build-wide setting.
+        sourceCompatibility = JavaVersion.VERSION_1_8
+        targetCompatibility = JavaVersion.VERSION_1_8
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        // Silences the "source/target value 8 is obsolete" warning shown by
+        // newer JDKs - purely cosmetic, Java 8 stays fully supported and is
+        // still required here for GWT 2.8.2 compatibility (see html/build.gradle).
+        options.compilerArgs << '-Xlint:-options'
+    }
+}
+
+// Convenience task to run the desktop launcher directly
+project(':desktop') {
+    apply plugin: 'application'
+}

@@ -1,0 +1,41 @@
+name: Build and release desktop jar
+
+# Trigger by pushing a tag like: git tag v1.0.0 && git push origin v1.0.0
+# Produces one self-contained jar anyone can download and run with:
+#   java -jar FruitMergeGame.jar
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build runnable jar
+        run: ./gradlew desktop:jar --no-daemon
+
+      - name: Locate jar
+        id: locate
+        run: echo "jar_path=$(find desktop/build/libs -name '*.jar' | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.locate.outputs.jar_path }}
+          generate_release_notes: true

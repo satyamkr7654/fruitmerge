@@ -1,0 +1,7 @@
+<module rename-to="html">
+    <inherits name='com.satyam.fruitmerge.gwt.GdxDefinition' />
+    <collapse-all-properties />
+    <set-configuration-property name="devModeRedirectEnabled" value="true" />
+    <add-linker name="xsiframe" />
+    <set-configuration-property name="xsiframe.failIfScriptTag" value="false" />
+</module>
